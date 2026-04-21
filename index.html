@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Love Heart</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #000;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        const colors = ['#ff1744', '#f50057', '#d500f9', '#651fff', '#2979ff', '#00e5ff', '#1de9b6', '#76ff03'];
+
+        class BackgroundHeart {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 3 + 1;
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                this.opacity = 0;
+                this.fadeIn = true;
+                this.fadeSpeed = Math.random() * 0.01 + 0.005;
+            }
+
+            update() {
+                if (this.fadeIn) {
+                    this.opacity += this.fadeSpeed;
+                    if (this.opacity >= 0.6) this.fadeIn = false;
+                } else {
+                    this.opacity -= this.fadeSpeed;
+                    if (this.opacity <= 0) {
+                        this.x = Math.random() * canvas.width;
+                        this.y = Math.random() * canvas.height;
+                        this.fadeIn = true;
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = this.color;
+                ctx.translate(this.x, this.y);
+                ctx.beginPath();
+                ctx.moveTo(0, this.size);
+                ctx.bezierCurveTo(-this.size * 2, -this.size, -this.size * 3, this.size, 0, this.size * 3);
+                ctx.bezierCurveTo(this.size * 3, this.size, this.size * 2, -this.size, 0, this.size);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        const bgHearts = Array.from({ length: 50 }, () => new BackgroundHeart());
+
+        class MainHeart {
+            constructor() {
+                this.progress = 0;
+                this.speed = 0.008;
+                this.colorIndex = 0;
+                this.colorProgress = 0;
+            }
+
+            draw() {
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                const size = Math.min(canvas.width, canvas.height) * 0.25;
+
+                this.colorProgress += 0.005;
+                if (this.colorProgress >= 1) {
+                    this.colorProgress = 0;
+                    this.colorIndex = (this.colorIndex + 1) % colors.length;
+                }
+
+                const currentColor = colors[this.colorIndex];
+                const nextColor = colors[(this.colorIndex + 1) % colors.length];
+                const color = this.interpolateColor(currentColor, nextColor, this.colorProgress);
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                ctx.beginPath();
+
+                const points = [];
+                for (let t = 0; t <= Math.PI * 2; t += 0.01) {
+                    const x = size * 16 * Math.pow(Math.sin(t), 3);
+                    const y = -size * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                    points.push({ x, y });
+                }
+
+                const drawLength = Math.floor(points.length * this.progress);
+
+                if (drawLength > 0) {
+                    ctx.moveTo(points[0].x, points[0].y);
+                    for (let i = 1; i < drawLength; i++) {
+                        ctx.lineTo(points[i].x, points[i].y);
+                    }
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+
+                this.progress += this.speed;
+                if (this.progress >= 1) {
+                    this.progress = 0;
+                }
+            }
+
+            interpolateColor(color1, color2, factor) {
+                const c1 = parseInt(color1.slice(1), 16);
+                const c2 = parseInt(color2.slice(1), 16);
+
+                const r1 = (c1 >> 16) & 0xff;
+                const g1 = (c1 >> 8) & 0xff;
+                const b1 = c1 & 0xff;
+
+                const r2 = (c2 >> 16) & 0xff;
+                const g2 = (c2 >> 8) & 0xff;
+                const b2 = c2 & 0xff;
+
+                const r = Math.round(r1 + (r2 - r1) * factor);
+                const g = Math.round(g1 + (g2 - g1) * factor);
+                const b = Math.round(b1 + (b2 - b1) * factor);
+
+                return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+            }
+        }
+
+        const mainHeart = new MainHeart();
+
+        function animate() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            bgHearts.forEach(heart => {
+                heart.update();
+                heart.draw();
+            });
+
+            mainHeart.draw();
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        if (window.Telegram?.WebApp) {
+            window.Telegram.WebApp.ready();
+            window.Telegram.WebApp.expand();
+        }
+    </script>
+</body>
+</html>
